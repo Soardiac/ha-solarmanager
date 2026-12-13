@@ -19,16 +19,15 @@ updates:
           - "*"
 
   # ---------------------------------------------------------------------------
-  # Python — bewusst NUR ruff.
+  # Python — ruff und pytest-homeassistant-custom-component.
   #
-  # Ein Ruff-Bump hat echtes CI-Signal: der Ruff-Job in validate.yml liest die
-  # Version via `version-file` aus requirements_test.txt, laeuft also im PR
-  # direkt gegen die neue Version und wird rot, wenn eine Regel bricht.
-  #
-  # pytest-homeassistant-custom-component ist deshalb NICHT freigegeben: es
-  # released mehrmals pro Woche, und mangels pytest-Job in der CI waere so ein
-  # PR gruen, ohne dass je ein Test lief — ein Signal ohne Aussagekraft.
-  # Sobald ein Test-Job existiert, kann es hier ergaenzt werden.
+  # Beide Bumps haben echtes CI-Signal:
+  #   - ruff: der Ruff-Job in validate.yml liest die Version via `version-file`
+  #     aus requirements_test.txt und wird rot, wenn eine Regel bricht.
+  #   - phccc: pinnt eine feste HA-Version; der pytest-Job in validate.yml
+  #     laeuft im PR gegen genau diese HA.
+  # Monatlich reicht: phccc released mehrmals pro Woche, neue HA-Versionen
+  # deckt zwischendurch der Frühwarnungs-Job (ha-canary.yml) ab.
   # ---------------------------------------------------------------------------
   - package-ecosystem: "pip"
     directory: "/"
@@ -38,3 +37,4 @@ updates:
       prefix: "ci"
     allow:
       - dependency-name: "ruff"
+      - dependency-name: "pytest-homeassistant-custom-component"

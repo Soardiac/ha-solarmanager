@@ -1,0 +1,38 @@
+name: HA-Frühwarnung
+
+# Testet die Integration gegen die neueste HA (stable und Beta), unabhängig von der
+# in requirements_test.txt gepinnten Version. Blockiert keinen PR — ein roter Lauf
+# heisst: die nächste HA-Version bricht etwas (oder phccc hinkt noch hinterher,
+# siehe .github/scripts/ha_canary_compat.py).
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # montags 04:00 UTC
+  workflow_dispatch:
+
+jobs:
+  pytest-ha-latest:
+    name: Tests gegen HA ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements_test.txt
+      - name: Neueste HA darüber installieren
+        run: |
+          if [ "${{ matrix.channel }}" = "beta" ]; then PRE=--pre; fi
+          # Mit Abhängigkeiten (httpx2, SQLAlchemy …). Die Konfliktmeldung zum
+          # HA-Pin von phccc ist erwartet und hier gewollt.
+          pip install --upgrade $PRE homeassistant
+          python -c "import importlib.metadata as m; print('HA', m.version('homeassistant'))" >> "$GITHUB_STEP_SUMMARY"
+      - name: Kompatibilitäts-Shims
+        run: python .github/scripts/ha_canary_compat.py
+      - name: pytest
+        run: pytest tests/ -q

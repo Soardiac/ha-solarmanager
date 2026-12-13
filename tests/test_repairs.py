@@ -122,7 +122,9 @@ async def test_fix_flow_shows_form_first(hass):
         hass, _password_auth_issue_id(entry), {"entry_id": entry.entry_id}
     )
     flow.hass = hass
-    flow.issue_id = _password_auth_issue_id(entry)
+    # Wie der Flow-Manager: issue_id über den Context (direktes Setzen ist ab
+    # HA 2026.12 deprecated, bricht 2027.12)
+    flow.context = {"issue_id": _password_auth_issue_id(entry)}
 
     result = await flow.async_step_confirm(user_input=None)
     assert result["type"] == "form"
