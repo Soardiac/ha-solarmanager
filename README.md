@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Soardiac/ha-solarmanager)](https://github.com/Soardiac/ha-solarmanager/releases)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.9-41BDF5)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality%20Scale-Silver-C0C0C0)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
-[![Validate](https://github.com/Soardiac/ha-solarmanager/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Soardiac/ha-solarmanager/actions/workflows/validate.yml)
+[![Tests](https://img.shields.io/github/check-runs/Soardiac/ha-solarmanager/main?nameFilter=Tests&label=Tests)](https://github.com/Soardiac/ha-solarmanager/actions/workflows/validate.yml)
 [![Letzter Commit](https://img.shields.io/github/last-commit/Soardiac/ha-solarmanager)](https://github.com/Soardiac/ha-solarmanager/commits/main)
 [![Lizenz](https://img.shields.io/github/license/Soardiac/ha-solarmanager)](LICENSE.txt)
 
