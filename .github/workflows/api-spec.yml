@@ -1,0 +1,61 @@
+name: Cloud-API-Spec
+
+# Lädt täglich die Swagger-Spec der Solar-Manager-Cloud-API und vergleicht sie mit
+# .github/solarmanager-api/swagger.json. Bei einer Änderung öffnet (oder aktualisiert)
+# der Job einen PR mit der neuen Spec und einer Zusammenfassung: neue, entfernte und
+# geänderte Endpunkte, von der Integration genutzte hervorgehoben. Es gibt immer
+# höchstens einen offenen PR (fester Branch), spätere Änderungen landen darin.
+#
+# Voraussetzung: Settings → Actions → General → "Allow GitHub Actions to create and
+# approve pull requests" muss aktiv sein.
+
+on:
+  schedule:
+    - cron: "30 5 * * *" # täglich 05:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: api-spec
+  cancel-in-progress: false
+
+jobs:
+  track:
+    name: Spec abgleichen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Spec laden und vergleichen
+        id: spec
+        run: python .github/scripts/swagger_track.py "$RUNNER_TEMP/summary.md"
+      - name: Zusammenfassung
+        if: steps.spec.outputs.changed == 'true'
+        run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: PR-Text zusammenbauen
+        if: steps.spec.outputs.changed == 'true'
+        run: |
+          {
+            echo "Die Swagger-Spec unter https://cloud.solar-manager.ch/solarManager/swagger.json hat sich geändert."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            echo "_Automatisch erstellt von \`.github/workflows/api-spec.yml\`._"
+          } > "$RUNNER_TEMP/pr-body.md"
+      - name: PR öffnen oder aktualisieren
+        if: steps.spec.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/cloud-api-spec
+          delete-branch: true
+          add-paths: .github/solarmanager-api/swagger.json
+          commit-message: "chore(api): Cloud-API-Spec ${{ steps.spec.outputs.version }}"
+          title: >-
+            ${{ steps.spec.outputs.contract_changed == 'true' && 'Cloud-API geändert' || 'Cloud-API-Version' }}:
+            ${{ steps.spec.outputs.version }}
+          body-path: ${{ runner.temp }}/pr-body.md
