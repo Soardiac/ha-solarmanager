@@ -54,6 +54,13 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
       - name: Abhängigkeiten installieren
-        run: pip install -r requirements_test.txt
+        # phccc pinnt nur HA selbst; transitive Abhängigkeiten (z. B. habluetooth
+        # über home-assistant-bluetooth>=4.0) zieht pip sonst in der neuesten
+        # Version. HAs eigene package_constraints.txt hält sie auf dem Stand,
+        # den diese HA-Version tatsächlich nutzt.
+        run: |
+          pip install -r requirements_test.txt
+          python .github/scripts/ha_constraint_pins.py > "$RUNNER_TEMP/ha-pins.txt"
+          pip install -r "$RUNNER_TEMP/ha-pins.txt"
       - name: pytest
         run: pytest tests/ -q
