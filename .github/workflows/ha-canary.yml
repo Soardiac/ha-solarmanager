@@ -31,6 +31,11 @@ jobs:
           # Mit Abhängigkeiten (httpx2, SQLAlchemy …). Die Konfliktmeldung zum
           # HA-Pin von phccc ist erwartet und hier gewollt.
           pip install --upgrade $PRE homeassistant
+          # HA installiert selbst immer mit seinen package_constraints.txt, pip nicht.
+          # Ohne diese Pins landen transitive Abhängigkeiten in Versionen, die HA noch
+          # nicht unterstützt (z. B. habluetooth 10 statt 7.2.1, Dezember 2026).
+          python .github/scripts/ha_constraint_pins.py > "$RUNNER_TEMP/ha-pins.txt"
+          pip install -r "$RUNNER_TEMP/ha-pins.txt"
           python -c "import importlib.metadata as m; print('HA', m.version('homeassistant'))" >> "$GITHUB_STEP_SUMMARY"
       - name: Kompatibilitäts-Shims
         run: python .github/scripts/ha_canary_compat.py
