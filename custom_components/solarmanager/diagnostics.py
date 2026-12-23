@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -27,7 +28,31 @@ TO_REDACT: set[str] = {
     # OCPP-Wallbox: URL enthält die Ladestation-Kennung, ID identifiziert sie direkt
     "OcppUrl",
     "OCPPChargerID",
+    # Freitext des Nutzers zum Gerät
+    "notes",
 }
+
+# Das `data`-Objekt der Geräte ist in der API-Spezifikation nicht beschrieben; je
+# nach Hersteller stehen dort Zugangsdaten unter wechselnden Namen (z. B. easee:
+# "User" = Telefonnummer, "Password", "ChargerID"). Darum zusätzlich per Muster.
+SENSITIVE_KEY = re.compile(
+    r"passw|secret|token|credential|e-?mail|phone|serial|api_?key|charger_?id|^user(_?(name|id))?$",
+    re.IGNORECASE,
+)
+
+
+def _sensitive_keys(data: Any) -> set[str]:
+    """Alle Schlüssel (auch verschachtelt), deren Name auf Zugangsdaten hindeutet."""
+    if isinstance(data, dict):
+        found = {k for k in data if isinstance(k, str) and SENSITIVE_KEY.search(k)}
+        return found.union(*(_sensitive_keys(v) for v in data.values()))
+    if isinstance(data, list):
+        return set().union(*(_sensitive_keys(v) for v in data))
+    return set()
+
+
+def _redact(data: Any) -> Any:
+    return async_redact_data(data, TO_REDACT | _sensitive_keys(data))
 
 
 def _cloud_client_info(client: SolarmanagerCloud) -> dict[str, Any]:
@@ -68,7 +93,7 @@ async def async_get_config_entry_diagnostics(
         dev_id: {
             "name": meta.get("name"),
             "type": meta.get("type"),
-            "raw": async_redact_data(dict(meta.get("raw") or {}), TO_REDACT),
+            "raw": _redact(dict(meta.get("raw") or {})),
         }
         for dev_id, meta in coord.device_meta.items()
     }
@@ -91,8 +116,8 @@ async def async_get_config_entry_diagnostics(
             # Diagnose-Dateien tragen.
             "title": "**REDACTED**",
             "version": entry.version,
-            "data": async_redact_data(dict(entry.data), TO_REDACT),
-            "options": async_redact_data(dict(entry.options), TO_REDACT),
+            "data": _redact(dict(entry.data)),
+            "options": _redact(dict(entry.options)),
         },
         "coordinator": {
             "last_update_success": coord.last_update_success,
@@ -102,8 +127,8 @@ async def async_get_config_entry_diagnostics(
                 if coord.update_interval is not None
                 else None
             ),
-            "data": async_redact_data(dict(coord.data) if coord.data else {}, TO_REDACT),
-            "stats_data": async_redact_data(dict(coord._stats_data), TO_REDACT),
+            "data": _redact(dict(coord.data) if coord.data else {}),
+            "stats_data": _redact(dict(coord._stats_data)),
         },
         "forecast": forecast_info,
         "forecast_correction": {

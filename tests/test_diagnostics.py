@@ -72,3 +72,43 @@ async def test_diagnostics_redacts_network_and_charger_ids(hass):
     assert wb["chargingMode"] == 0
     assert diag["device_metadata"]["bat"]["name"] == "Reserva"
     assert diag["device_metadata"]["bat"]["raw"]["data"] == {"batteryMode": 1}
+
+
+async def test_diagnostics_redacts_vendor_credentials_in_device_data(hass):
+    """Das `data`-Objekt enthält je nach Hersteller Zugangsdaten (z. B. easee)."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_MODE: MODE_LOCAL, CONF_HOST: "192.0.2.10", CONF_SCHEME: "http"},
+        unique_id="local_192.0.2.10",
+    )
+    entry.add_to_hass(hass)
+    coord = SolarmanagerCoordinator(hass, entry)
+    coord.data = {"devices": []}
+    secrets = {
+        "User": "+41000000000",
+        "Password": "secret-password",
+        "ChargerID": "EH000000",
+        "notes": "private-note",
+        "nested": [{"accessTokenV2": "secret-token", "userName": "secret-user"}],
+    }
+    # Unverfängliche Schlüssel mit ähnlichen Namen bleiben für die Fehlersuche lesbar
+    harmless = {"chargingMode": 1, "Device_ID": "1", "kebaChargingType": 1}
+    coord.device_meta = {
+        "wb": {
+            "name": "Wallbox",
+            "type": "carcharging",
+            "raw": {"_id": "wb", "deviceKey": "easee Home", "data": {**secrets, **harmless}},
+        }
+    }
+    entry.runtime_data = coord
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+
+    dump = json.dumps(diag)
+    for secret in ("+41000000000", "EH000000", "private-note", "secret-"):
+        assert secret not in dump
+    raw = diag["device_metadata"]["wb"]["raw"]
+    assert raw["deviceKey"] == "easee Home"
+    assert {k: raw["data"][k] for k in harmless} == harmless
+    # Schwärzen verändert die Daten des Coordinators nicht
+    assert coord.device_meta["wb"]["raw"]["data"]["Password"] == "secret-password"
