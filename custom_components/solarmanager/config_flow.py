@@ -35,6 +35,7 @@ from .const import (
     CONF_GENERATOR_KWP,
     CONF_HOST,
     CONF_LOCAL_API_KEY,
+    CONF_MERGE_TAGGED,
     CONF_MODE,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
@@ -49,6 +50,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Neue Einträge fassen Geräte nach Tag zusammen. Bestehende bleiben unverändert,
+# damit ein Update keine Automationen bricht, die auf Geräte-IDs verweisen.
+NEW_ENTRY_OPTIONS = {CONF_MERGE_TAGGED: True}
 
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 EMAIL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
@@ -262,6 +267,7 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=ENTRY_TITLE,
                     data=_cloud_entry_data(user_input),
+                    options=NEW_ENTRY_OPTIONS,
                 )
 
         return self.async_show_form(
@@ -291,7 +297,9 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if user_input.get(CONF_CLOUD_EXTENSION):
                     self._local_data = data
                     return await self.async_step_local_cloud()
-                return self.async_create_entry(title=ENTRY_TITLE, data=data)
+                return self.async_create_entry(
+                    title=ENTRY_TITLE, data=data, options=NEW_ENTRY_OPTIONS
+                )
 
         return self.async_show_form(
             step_id="local",
@@ -311,7 +319,7 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=ENTRY_TITLE,
                     data={**(self._local_data or {}), CONF_SM_ID: sm_id, CONF_CLOUD_API_KEY: api_key},
-                    options={CONF_CLOUD_EXTENSION: True},
+                    options={**NEW_ENTRY_OPTIONS, CONF_CLOUD_EXTENSION: True},
                 )
 
         return self.async_show_form(
@@ -679,6 +687,7 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 new_options = {
                     **self.config_entry.options,
                     CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
+                    CONF_MERGE_TAGGED: user_input[CONF_MERGE_TAGGED],
                 }
                 # Leer oder 0 → Schlüssel entfernen, dann gilt der Wert aus Solar Manager
                 kwp = user_input.get(CONF_GENERATOR_KWP)
@@ -718,6 +727,10 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 CONF_GENERATOR_KWP,
                 description={"suggested_value": self.config_entry.options.get(CONF_GENERATOR_KWP)},
             ): KWP_SELECTOR,
+            vol.Optional(
+                CONF_MERGE_TAGGED,
+                default=bool(self.config_entry.options.get(CONF_MERGE_TAGGED)),
+            ): BooleanSelector(),
         }
         # Wert aus Solar Manager als Orientierung anzeigen (nur Cloud, nur wenn geladen)
         coord = getattr(self.config_entry, "runtime_data", None)

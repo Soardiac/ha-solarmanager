@@ -160,13 +160,15 @@
           "api_key": "Cloud API Key",
           "scan_interval": "Abfrageintervall (Sekunden)",
           "generator_kwp": "PV-Generatorleistung (kWp)",
-          "cloud_extension": "Cloud-Ergänzung (optional)"
+          "cloud_extension": "Cloud-Ergänzung (optional)",
+          "merge_tagged_devices": "Geräte mit gleichem Tag zusammenfassen"
         },
         "data_description": {
           "api_key": "Leer lassen um bestehende Zugangsdaten zu behalten. Neuen Key eingeben um auf API-Key-Authentifizierung umzusteigen oder den bestehenden zu ersetzen.",
           "scan_interval": "Wie oft die API abgefragt wird. Empfohlen: 10 Sekunden.",
           "generator_kwp": "Summe der Modulleistung laut Anlagendokumentation — nicht die Leistung des Wechselrichters. Grundlage für Trigger und Conditions zum Einspeiselimit. Leer lassen, um den Wert aus Solar Manager („DC-Leistung“) zu verwenden.",
-          "cloud_extension": "Ergänzt Steuerung (Betriebsmodi, Parameter), PV-Prognose und Generatorleistung über die Solar-Manager-Cloud. Gelesen wird weiterhin lokal vom Gateway. Benötigt einen Cloud API Key und die smId. Ist die Option aktiv, wird die Cloud regelmässig abgefragt (Geräte-Einstellungen jede Minute, Prognose alle 30 Minuten)."
+          "cloud_extension": "Ergänzt Steuerung (Betriebsmodi, Parameter), PV-Prognose und Generatorleistung über die Solar-Manager-Cloud. Gelesen wird weiterhin lokal vom Gateway. Benötigt einen Cloud API Key und die smId. Ist die Option aktiv, wird die Cloud regelmässig abgefragt (Geräte-Einstellungen jede Minute, Prognose alle 30 Minuten).",
+          "merge_tagged_devices": "Messgeräte (Energiemessung, Temperaturfühler, Eingänge) erscheinen unter dem Gerät mit demselben Solar-Manager-Tag, z. B. alles zum Boiler an einem Gerät. Entity-IDs und Historie bleiben erhalten. Automationen, die ein Messgerät direkt als Gerät verwenden, müssen angepasst werden. Benötigt die Cloud (Cloud-Modus oder Cloud-Ergänzung)."
         }
       },
       "cloud": {

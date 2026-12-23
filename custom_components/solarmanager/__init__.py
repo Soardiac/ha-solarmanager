@@ -33,7 +33,7 @@ from .coordinator import (
     daily_store,
     site_id_from_data,
 )
-from .entity import site_device_info, site_identifier
+from .entity import child_device_info, site_device_info, site_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,6 +141,40 @@ def _migrate_site_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug("Veraltetes Site-Gerät %s entfernt", device.id)
 
 
+def _merge_tagged_devices(
+    hass: HomeAssistant, entry: ConfigEntry, coord: SolarmanagerCoordinator
+) -> None:
+    """Bereits registrierte Messgeräte in ihr Hauptgerät überführen.
+
+    Erst die Entitäten umhängen, dann das leere Gerät entfernen: HA löscht mit
+    einem Gerät auch dessen Entitäten. Entity-IDs und Historie bleiben so
+    erhalten. Beim Ausschalten der Option legt HA das Gerät neu an und stellt
+    ID, Name und Bereich aus den gelöschten Geräten wieder her.
+    """
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    for dev_id, merged in coord.merged_devices.items():
+        old = dev_reg.async_get_device_by_identifier(
+            (DOMAIN, f"device_{dev_id}"), entry.entry_id
+        )
+        if old is None:
+            continue
+        main = dev_reg.async_get_or_create(
+            config_entry_id=entry.entry_id, **child_device_info(coord, merged.main_id)
+        )
+        for entity in er.async_entries_for_device(
+            ent_reg, old.id, include_disabled_entities=True
+        ):
+            if entity.config_entry_id == entry.entry_id:
+                ent_reg.async_update_entity(entity.entity_id, device_id=main.id)
+        if er.async_entries_for_device(ent_reg, old.id, include_disabled_entities=True):
+            # Entitäten anderer Integrationen (z. B. Helfer) nicht vom Gerät lösen
+            _LOGGER.debug("Gerät %s hat noch fremde Entitäten und bleibt bestehen", old.id)
+            continue
+        dev_reg.async_remove_device(old.id)
+        _LOGGER.debug("Gerät %s in %s zusammengefasst", old.id, main.id)
+
+
 def _generated_titles(entry: ConfigEntry) -> set[str]:
     """Titel, die Config-Flow und Reconfigure bis 1.2 automatisch vergeben haben.
 
@@ -207,6 +241,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     coord.site_device_id = site_device.id
 
+    coord.activate_merged_devices()
+    _merge_tagged_devices(hass, entry, coord)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
@@ -244,5 +281,6 @@ async def async_remove_config_entry_device(
                 # Entfernen erlauben; Geräte werden beim nächsten Setup neu angelegt
                 return True
             dev_id = identifier[len("device_"):]
-            return dev_id not in coord.device_meta
+            # Ein zusammengefasstes Gerät ist nur noch ein Überbleibsel
+            return dev_id not in coord.device_meta or dev_id in coord.merged_devices
     return True

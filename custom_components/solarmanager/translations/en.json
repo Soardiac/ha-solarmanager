@@ -160,13 +160,15 @@
           "api_key": "Cloud API key",
           "scan_interval": "Polling interval (seconds)",
           "generator_kwp": "PV generator capacity (kWp)",
-          "cloud_extension": "Cloud extension (optional)"
+          "cloud_extension": "Cloud extension (optional)",
+          "merge_tagged_devices": "Combine devices with the same tag"
         },
         "data_description": {
           "api_key": "Leave empty to keep the existing credentials. Enter a new key to switch to API key authentication or to replace the existing key.",
           "scan_interval": "How often the API is polled. Recommended: 10 seconds.",
           "generator_kwp": "Sum of the module power according to the system documentation — not the inverter power. Basis for the feed-in limit triggers and conditions. Leave empty to use the value from Solar Manager (\"DC power\").",
-          "cloud_extension": "Adds control (operating modes, parameters), PV forecast and generator capacity via the Solar Manager cloud. Readings still come from the local gateway. Requires a cloud API key and the smId. While enabled, the cloud is queried regularly (device settings every minute, forecast every 30 minutes)."
+          "cloud_extension": "Adds control (operating modes, parameters), PV forecast and generator capacity via the Solar Manager cloud. Readings still come from the local gateway. Requires a cloud API key and the smId. While enabled, the cloud is queried regularly (device settings every minute, forecast every 30 minutes).",
+          "merge_tagged_devices": "Measuring devices (energy meters, temperature sensors, inputs) appear under the device that has the same Solar Manager tag, e.g. everything about the water heater on one device. Entity IDs and history are kept. Automations that target a measuring device directly as a device need to be adjusted. Requires the cloud (cloud mode or cloud extension)."
         }
       },
       "cloud": {

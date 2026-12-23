@@ -31,7 +31,13 @@ from .coordinator import (
     SolarmanagerCoordinator,
     compute_surplus_w,
 )
-from .entity import child_device_info, find_device, local_day_bounds, site_device_info
+from .entity import (
+    MergedNameMixin,
+    child_device_info,
+    find_device,
+    local_day_bounds,
+    site_device_info,
+)
 from .forecast import ForecastPoint, PvForecast
 
 PARALLEL_UPDATES = 1
@@ -628,7 +634,7 @@ class ForecastPeakTimeSensor(_ForecastPeakBase):
 
 # ---------- Geräte-Sensoren ----------
 
-class _DeviceBase(CoordinatorEntity[SolarmanagerCoordinator], SensorEntity):
+class _DeviceBase(MergedNameMixin, CoordinatorEntity[SolarmanagerCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(
