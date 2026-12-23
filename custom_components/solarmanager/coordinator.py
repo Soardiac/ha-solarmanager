@@ -325,6 +325,8 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Persistenz der Tageszähler (Neustart/Reload mitten am Tag)
         self._store = daily_store(hass, entry.entry_id)
         self._store_loaded = False
+        self._save_pending = False
+        self._closed = False
 
     @property
     def site_id(self) -> str:
@@ -468,6 +470,32 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 for start, s in self._corr_slots.items()
             },
         }
+
+    def _schedule_save(self) -> None:
+        """Tageszähler spätestens nach STORAGE_SAVE_DELAY speichern.
+
+        async_delay_save() schiebt einen offenen Termin bei jedem Aufruf weiter
+        hinaus. Da öfter abgefragt als gespeichert wird, käme das Speichern sonst
+        nie an die Reihe — darum nur neu planen, wenn kein Termin offen ist.
+        """
+        if self._closed or self._save_pending:
+            return
+        self._save_pending = True
+        self._store.async_delay_save(self._state_to_save, STORAGE_SAVE_DELAY)
+
+    def _state_to_save(self) -> dict[str, Any]:
+        """Vom Store erst beim Schreiben aufgerufen — liefert den dann aktuellen Stand."""
+        self._save_pending = False
+        return self._daily_state()
+
+    async def async_close(self) -> None:
+        """Beim Entladen sofort speichern; danach schreibt diese Instanz nichts mehr.
+
+        Eine noch laufende Abfrage würde sonst später den Stand der neu
+        geladenen Instanz mit alten Werten überschreiben.
+        """
+        self._closed = True
+        await self._store.async_save(self._daily_state())
 
     # -------------------- Prognose-Korrekturfaktor --------------------
 
@@ -1040,7 +1068,7 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data["stat_bat_discharge"] = self._bat_discharge_wh
 
             # Tageszähler verzögert persistieren (überleben Neustart/Reload)
-            self._store.async_delay_save(self._daily_state, STORAGE_SAVE_DELAY)
+            self._schedule_save()
 
             return data
 
