@@ -1201,3 +1201,23 @@ async def test_options_flow_merge_tagged_is_off_for_existing_entries(hass):
         )
 
     assert entry.options[CONF_MERGE_TAGGED] is True
+
+
+async def test_options_merge_tagged_only_offered_with_cloud(hass):
+    """Rein lokal wirkt die Option nicht und wird nicht angezeigt; mit
+    Cloud-Ergänzung steht sie im Schritt mit den Cloud-Zugangsdaten."""
+    entry = _local_options_entry(hass, extension=True)
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert CONF_MERGE_TAGGED not in result["data_schema"].schema
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={CONF_CLOUD_EXTENSION: True}
+        )
+        assert result["step_id"] == "cloud"
+        assert CONF_MERGE_TAGGED in result["data_schema"].schema
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={CONF_SM_ID: entry.data[CONF_SM_ID], CONF_MERGE_TAGGED: True},
+        )
+
+    assert entry.options[CONF_MERGE_TAGGED] is True

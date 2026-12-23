@@ -168,7 +168,7 @@
           "scan_interval": "Wie oft die API abgefragt wird. Empfohlen: 10 Sekunden.",
           "generator_kwp": "Summe der Modulleistung laut Anlagendokumentation — nicht die Leistung des Wechselrichters. Grundlage für Trigger und Conditions zum Einspeiselimit. Leer lassen, um den Wert aus Solar Manager („DC-Leistung“) zu verwenden.",
           "cloud_extension": "Ergänzt Steuerung (Betriebsmodi, Parameter), PV-Prognose und Generatorleistung über die Solar-Manager-Cloud. Gelesen wird weiterhin lokal vom Gateway. Benötigt einen Cloud API Key und die smId. Ist die Option aktiv, wird die Cloud regelmässig abgefragt (Geräte-Einstellungen jede Minute, Prognose alle 30 Minuten).",
-          "merge_tagged_devices": "Messgeräte (Energiemessung, Temperaturfühler, Eingänge) erscheinen unter dem Gerät mit demselben Solar-Manager-Tag, z. B. alles zum Boiler an einem Gerät. Entity-IDs und Historie bleiben erhalten. Automationen, die ein Messgerät direkt als Gerät verwenden, müssen angepasst werden. Benötigt die Cloud (Cloud-Modus oder Cloud-Ergänzung)."
+          "merge_tagged_devices": "Messgeräte (Energiemessung, Temperaturfühler, Eingänge) erscheinen unter dem Gerät mit demselben Solar-Manager-Tag, z. B. alles zum Boiler an einem Gerät. Entity-IDs und Historie bleiben erhalten. Automationen, die ein Messgerät direkt als Gerät verwenden, müssen angepasst werden."
         }
       },
       "cloud": {
@@ -176,11 +176,13 @@
         "description": "Cloud API Key: {key_status}\n\nKey leer lassen, um den gespeicherten Key zu behalten.",
         "data": {
           "sm_id": "System-ID (smId)",
-          "cloud_api_key": "Cloud API Key"
+          "cloud_api_key": "Cloud API Key",
+          "merge_tagged_devices": "Geräte mit gleichem Tag zusammenfassen"
         },
         "data_description": {
           "sm_id": "Die smId deines Solarmanager-Systems aus der Cloud-Oberfläche.",
-          "cloud_api_key": "Zu finden in den Profileinstellungen unter «Cloud API Keys». Token ohne Enddatum erstellen, alle vier Scopes aktivieren (read, write, externalOverride:read, externalOverride:write), «Erneuerung erlauben» NICHT aktivieren. Das Token ist nur direkt nach der Erstellung sichtbar — sofort kopieren!"
+          "cloud_api_key": "Zu finden in den Profileinstellungen unter «Cloud API Keys». Token ohne Enddatum erstellen, alle vier Scopes aktivieren (read, write, externalOverride:read, externalOverride:write), «Erneuerung erlauben» NICHT aktivieren. Das Token ist nur direkt nach der Erstellung sichtbar — sofort kopieren!",
+          "merge_tagged_devices": "Messgeräte (Energiemessung, Temperaturfühler, Eingänge) erscheinen unter dem Gerät mit demselben Solar-Manager-Tag, z. B. alles zum Boiler an einem Gerät. Entity-IDs und Historie bleiben erhalten. Automationen, die ein Messgerät direkt als Gerät verwenden, müssen angepasst werden."
         }
       }
     },

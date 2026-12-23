@@ -72,12 +72,6 @@ def dump_merged(merged: Mapping[str, MergedDevice]) -> dict[str, list[str]]:
     return {dev_id: [m.main_id, m.label] for dev_id, m in merged.items()}
 
 
-def load_merged(stored: Any) -> dict[str, MergedDevice]:
-    """Gegenstück zu dump_merged; unbrauchbare Einträge werden übersprungen."""
-    if not isinstance(stored, dict):
-        return {}
-    return {
-        dev_id: MergedDevice(*value)
-        for dev_id, value in stored.items()
-        if isinstance(value, list) and len(value) == 2 and all(isinstance(v, str) for v in value)
-    }
+def load_merged(stored: Mapping[str, list[str]] | None) -> dict[str, MergedDevice]:
+    """Gegenstück zu dump_merged."""
+    return {dev_id: MergedDevice(*value) for dev_id, value in (stored or {}).items()}

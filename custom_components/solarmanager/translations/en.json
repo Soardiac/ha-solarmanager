@@ -168,7 +168,7 @@
           "scan_interval": "How often the API is polled. Recommended: 10 seconds.",
           "generator_kwp": "Sum of the module power according to the system documentation — not the inverter power. Basis for the feed-in limit triggers and conditions. Leave empty to use the value from Solar Manager (\"DC power\").",
           "cloud_extension": "Adds control (operating modes, parameters), PV forecast and generator capacity via the Solar Manager cloud. Readings still come from the local gateway. Requires a cloud API key and the smId. While enabled, the cloud is queried regularly (device settings every minute, forecast every 30 minutes).",
-          "merge_tagged_devices": "Measuring devices (energy meters, temperature sensors, inputs) appear under the device that has the same Solar Manager tag, e.g. everything about the water heater on one device. Entity IDs and history are kept. Automations that target a measuring device directly as a device need to be adjusted. Requires the cloud (cloud mode or cloud extension)."
+          "merge_tagged_devices": "Measuring devices (energy meters, temperature sensors, inputs) appear under the device that has the same Solar Manager tag, e.g. everything about the water heater on one device. Entity IDs and history are kept. Automations that target a measuring device directly as a device need to be adjusted."
         }
       },
       "cloud": {
@@ -176,11 +176,13 @@
         "description": "Cloud API key: {key_status}\n\nLeave the key empty to keep the stored key.",
         "data": {
           "sm_id": "System ID (smId)",
-          "cloud_api_key": "Cloud API key"
+          "cloud_api_key": "Cloud API key",
+          "merge_tagged_devices": "Combine devices with the same tag"
         },
         "data_description": {
           "sm_id": "The smId of your Solar Manager system from the cloud web interface.",
-          "cloud_api_key": "Found in the profile settings under “Cloud API Keys”. Create a token without end date, enable all four scopes (read, write, externalOverride:read, externalOverride:write), do NOT enable “allow renewal”. The token is only visible right after creation — copy it immediately!"
+          "cloud_api_key": "Found in the profile settings under “Cloud API Keys”. Create a token without end date, enable all four scopes (read, write, externalOverride:read, externalOverride:write), do NOT enable “allow renewal”. The token is only visible right after creation — copy it immediately!",
+          "merge_tagged_devices": "Measuring devices (energy meters, temperature sensors, inputs) appear under the device that has the same Solar Manager tag, e.g. everything about the water heater on one device. Entity IDs and history are kept. Automations that target a measuring device directly as a device need to be adjusted."
         }
       }
     },

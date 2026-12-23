@@ -31,9 +31,10 @@ from .coordinator import (
     SolarmanagerCoordinator,
     cloud_extension_issue_id,
     daily_store,
+    merged_store,
     site_id_from_data,
 )
-from .entity import child_device_info, site_device_info, site_identifier
+from .entity import site_device_info, site_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,38 +142,25 @@ def _migrate_site_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug("Veraltetes Site-Gerät %s entfernt", device.id)
 
 
-def _merge_tagged_devices(
+def _remove_merged_devices(
     hass: HomeAssistant, entry: ConfigEntry, coord: SolarmanagerCoordinator
 ) -> None:
-    """Bereits registrierte Messgeräte in ihr Hauptgerät überführen.
+    """Leere Geräte entfernen, deren Entitäten nun am Hauptgerät hängen.
 
-    Erst die Entitäten umhängen, dann das leere Gerät entfernen: HA löscht mit
-    einem Gerät auch dessen Entitäten. Entity-IDs und Historie bleiben so
-    erhalten. Beim Ausschalten der Option legt HA das Gerät neu an und stellt
-    ID, Name und Bereich aus den gelöschten Geräten wieder her.
+    Das Umhängen übernimmt HA selbst, sobald die Plattformen die Entitäten mit
+    der device_info des Hauptgeräts hinzufügen. Hängt noch etwas am Gerät (z. B.
+    ein Helfer), bleibt es bestehen: HA löscht mit einem Gerät auch Entitäten.
     """
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
-    for dev_id, merged in coord.merged_devices.items():
-        old = dev_reg.async_get_device_by_identifier(
+    for dev_id in coord.merged_devices:
+        device = dev_reg.async_get_device_by_identifier(
             (DOMAIN, f"device_{dev_id}"), entry.entry_id
         )
-        if old is None:
-            continue
-        main = dev_reg.async_get_or_create(
-            config_entry_id=entry.entry_id, **child_device_info(coord, merged.main_id)
-        )
-        for entity in er.async_entries_for_device(
-            ent_reg, old.id, include_disabled_entities=True
+        if device and not er.async_entries_for_device(
+            ent_reg, device.id, include_disabled_entities=True
         ):
-            if entity.config_entry_id == entry.entry_id:
-                ent_reg.async_update_entity(entity.entity_id, device_id=main.id)
-        if er.async_entries_for_device(ent_reg, old.id, include_disabled_entities=True):
-            # Entitäten anderer Integrationen (z. B. Helfer) nicht vom Gerät lösen
-            _LOGGER.debug("Gerät %s hat noch fremde Entitäten und bleibt bestehen", old.id)
-            continue
-        dev_reg.async_remove_device(old.id)
-        _LOGGER.debug("Gerät %s in %s zusammengefasst", old.id, main.id)
+            dev_reg.async_remove_device(device.id)
 
 
 def _generated_titles(entry: ConfigEntry) -> set[str]:
@@ -242,9 +230,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coord.site_device_id = site_device.id
 
     coord.activate_merged_devices()
-    _merge_tagged_devices(hass, entry, coord)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_merged_devices(hass, entry, coord)
 
     return True
 
@@ -263,6 +251,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, _password_auth_issue_id(entry))
     ir.async_delete_issue(hass, DOMAIN, cloud_extension_issue_id(entry))
     await daily_store(hass, entry.entry_id).async_remove()
+    await merged_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(

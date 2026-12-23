@@ -51,7 +51,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# Neue Einträge fassen Geräte nach Tag zusammen. Bestehende bleiben unverändert,
+# Neue Einträge mit Cloud fassen Geräte nach Tag zusammen. Bestehende bleiben unverändert,
 # damit ein Update keine Automationen bricht, die auf Geräte-IDs verweisen.
 NEW_ENTRY_OPTIONS = {CONF_MERGE_TAGGED: True}
 
@@ -297,9 +297,7 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if user_input.get(CONF_CLOUD_EXTENSION):
                     self._local_data = data
                     return await self.async_step_local_cloud()
-                return self.async_create_entry(
-                    title=ENTRY_TITLE, data=data, options=NEW_ENTRY_OPTIONS
-                )
+                return self.async_create_entry(title=ENTRY_TITLE, data=data)
 
         return self.async_show_form(
             step_id="local",
@@ -663,6 +661,12 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
     # Optionen aus „init“, solange der Schritt „cloud“ (Cloud-Ergänzung) noch aussteht
     _pending_options: dict[str, Any] | None = None
 
+    def _merge_field(self) -> dict[vol.Marker, Any]:
+        """Schalter „nach Tag zusammenfassen“ — nur in Schritten mit Cloud, denn
+        die lokale API liefert keine Tags."""
+        current = bool(self.config_entry.options.get(CONF_MERGE_TAGGED))
+        return {vol.Optional(CONF_MERGE_TAGGED, default=current): BooleanSelector()}
+
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
         is_local = self.config_entry.data.get(CONF_MODE) == MODE_LOCAL
         errors: dict[str, str] = {}
@@ -687,8 +691,9 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 new_options = {
                     **self.config_entry.options,
                     CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
-                    CONF_MERGE_TAGGED: user_input[CONF_MERGE_TAGGED],
                 }
+                if not is_local:
+                    new_options[CONF_MERGE_TAGGED] = user_input[CONF_MERGE_TAGGED]
                 # Leer oder 0 → Schlüssel entfernen, dann gilt der Wert aus Solar Manager
                 kwp = user_input.get(CONF_GENERATOR_KWP)
                 if kwp:
@@ -727,10 +732,6 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 CONF_GENERATOR_KWP,
                 description={"suggested_value": self.config_entry.options.get(CONF_GENERATOR_KWP)},
             ): KWP_SELECTOR,
-            vol.Optional(
-                CONF_MERGE_TAGGED,
-                default=bool(self.config_entry.options.get(CONF_MERGE_TAGGED)),
-            ): BooleanSelector(),
         }
         # Wert aus Solar Manager als Orientierung anzeigen (nur Cloud, nur wenn geladen)
         coord = getattr(self.config_entry, "runtime_data", None)
@@ -758,6 +759,7 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
         schema = vol.Schema({
             vol.Optional(CONF_API_KEY, default=""): PASSWORD_SELECTOR,
             **common,
+            **self._merge_field(),
         })
         return self.async_show_form(
             step_id="init",
@@ -793,6 +795,7 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 new_options = {
                     **(self._pending_options or dict(self.config_entry.options)),
                     CONF_CLOUD_EXTENSION: True,
+                    CONF_MERGE_TAGGED: user_input[CONF_MERGE_TAGGED],
                 }
                 data_changed = self.hass.config_entries.async_update_entry(
                     self.config_entry,
@@ -805,7 +808,9 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
 
         return self.async_show_form(
             step_id="cloud",
-            data_schema=_schema_cloud_extension(user_input or current),
+            data_schema=_schema_cloud_extension(user_input or current).extend(
+                self._merge_field()
+            ),
             errors=errors,
             description_placeholders={
                 "key_status": "gespeichert ✓" if current.get(CONF_CLOUD_API_KEY) else "nicht gesetzt",

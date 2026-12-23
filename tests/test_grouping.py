@@ -100,11 +100,10 @@ def test_sensor_types_have_no_controls():
     assert not SENSOR_TYPES & PRIORITY_DEVICE_TYPES
 
 
-def test_store_roundtrip_and_garbage():
+def test_store_roundtrip():
     merged = {"t": MergedDevice("h", "Shelly")}
     assert load_merged(dump_merged(merged)) == merged
     assert load_merged(None) == {}
-    assert load_merged({"a": "x", "b": ["h"], "c": ["h", 1]}) == {}
 
 
 # -------------------- Setup mit echten Plattformen --------------------
@@ -145,7 +144,6 @@ async def _setup(hass, entry) -> None:
 
 
 async def _reload(hass, entry, *, merge: bool | None = None) -> None:
-    await entry.runtime_data._store.async_save(entry.runtime_data._daily_state())
     async with entry.setup_lock:
         assert await entry.async_unload(hass)
     if merge is not None:
@@ -232,9 +230,14 @@ async def test_switching_on_and_off_keeps_entities(hass, api):
     assert "Temperature" in _names(hass, restored)
 
 
-async def test_start_without_cloud_keeps_devices_merged(hass, api):
+async def test_start_without_cloud_keeps_devices_merged(hass, hass_storage, api):
     entry = _entry(hass, merge=True)
     await _setup(hass, entry)
+    # Eigener Store, getrennt von den Tageszählern
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}_merged_devices"]["data"] == {
+        "temp": ["heater", "Shelly"], "meter": ["heater", "Shelly PM Mini"],
+    }
+    assert "merged_devices" not in entry.runtime_data._daily_state()
     api(cloud_ok=False)
 
     await _reload(hass, entry)
@@ -243,9 +246,10 @@ async def test_start_without_cloud_keeps_devices_merged(hass, api):
     assert "Temperature (Shelly)" in _names(hass, _device(hass, entry, "heater"))
 
 
-async def test_no_merge_without_cloud_extension(hass, api):
+async def test_no_merge_without_cloud_extension(hass, hass_storage, api):
     entry = _entry(hass, merge=True, extension=False)
     await _setup(hass, entry)
+    assert f"{DOMAIN}.{entry.entry_id}_merged_devices" not in hass_storage
 
     assert _device(hass, entry, "temp") is not None
 
