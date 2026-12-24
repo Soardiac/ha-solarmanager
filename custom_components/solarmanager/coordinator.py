@@ -85,6 +85,9 @@ CORRECTION_MAX_FACTOR = 3.0
 STORAGE_VERSION = 1
 STORAGE_SAVE_DELAY = 60  # Sekunden
 
+# Zusammengefasste Geräte: eigene Version, unabhängig von Migrationen der Tageszähler
+MERGED_STORAGE_VERSION = 1
+
 # Geräte-Tageszähler: der Stream liefert unter iWhTotal/eWhTotal kumulative
 # Zählerstände, keine Tageswerte. Daraus werden Tageswerte abgeleitet, die um
 # Mitternacht wieder bei 0 starten (Quellfeld → abgeleitetes Feld).
@@ -152,7 +155,7 @@ def daily_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 
 def merged_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, list[str]]]:
     """Store für die per Tag zusammengefassten Geräte eines Config-Entries."""
-    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}_merged_devices")
+    return Store(hass, MERGED_STORAGE_VERSION, f"{DOMAIN}.{entry_id}_merged_devices")
 
 
 def compute_surplus_w(data: dict[str, Any] | None) -> float | None:

@@ -106,6 +106,17 @@ def test_store_roundtrip():
     assert load_merged(None) == {}
 
 
+@pytest.mark.parametrize("stored", [[], "kaputt", 1])
+def test_load_ignores_unusable_store(stored):
+    assert load_merged(stored) == {}
+
+
+@pytest.mark.parametrize("value", [None, 1, "ab", {}, [], ["main"], ["main", "Shelly", "x"], ["main", None]])
+def test_load_skips_only_unusable_entries(value):
+    stored = {"bad": value, "good": ["main", "Shelly"]}
+    assert load_merged(stored) == {"good": MergedDevice("main", "Shelly")}
+
+
 # -------------------- Setup mit echten Plattformen --------------------
 
 def _entry(hass, *, merge: bool, extension: bool = True) -> MockConfigEntry:
