@@ -225,6 +225,19 @@ Wer zwei Gateways eingebunden hat, sieht bei neu eingerichteten Einträgen zweim
 Nach der Einrichtung: Konfigurieren → **Optionen** → Scan-Intervall in Sekunden (Standard: **10 s**).  
 Tagesstatistiken werden alle **5 Minuten** neu geladen. Geräte-Metadaten (Modi, Parameter) werden höchstens alle **60 Sekunden** aktualisiert — nach einem Schreibbefehl aus HA jedoch sofort.
 
+### Geräte mit gleichem Tag zusammenfassen (Optionen)
+
+In Solar Manager lassen sich zusammengehörige Geräte mit demselben Tag versehen, z. B. „Boiler“ für den Warmwasserboiler, seinen Temperaturfühler und die Energiemessung. Mit Konfigurieren → **Optionen** → „Geräte mit gleichem Tag zusammenfassen“ erscheint dafür in Home Assistant **ein** Gerät statt drei.
+
+- **Standard:** Bei neu eingerichteten Einträgen mit Cloud eingeschaltet, sonst ausgeschaltet.
+- **Was zusammengefasst wird:** Messgeräte (Energiemessung, Unterzähler, Temperaturfühler, Eingänge) wandern zum Gerät mit demselben Tag. Ihre Entitäten tragen das Modell im Namen, z. B. „Temperatur (Shelly)“.
+- **Was getrennt bleibt:** Geräte ohne Tag sowie Tags ohne eindeutiges Hauptgerät, z. B. zwei Smart Plugs mit dem Tag „Garten“.
+- **Unverändert:** Entity-IDs, Historie und Automationen, die auf Entitäten verweisen. Beim Ausschalten kommen die einzelnen Geräte samt Name und Bereich zurück.
+- **Tag-Änderungen** in Solar Manager wirken nach dem Neuladen der Integration.
+- **Lokaler Modus:** Nur mit [Cloud-Ergänzung](#cloud-ergänzung-optional), die lokale API liefert keine Tags. Der Schalter steht dort im zweiten Schritt bei den Cloud-Zugangsdaten.
+
+> **Achtung:** Automationen, die ein Messgerät direkt als **Gerät** verwenden (statt einer Entität), müssen nach dem Einschalten angepasst werden. Entitäten ohne eigenen Bereich übernehmen den Bereich des Hauptgeräts.
+
 ### PV-Generatorleistung (Optionen)
 
 Trigger und Conditions zum Einspeiselimit (siehe [Beispiele](#einspeiselimit-und-abregelung-trigger-und-conditions)) rechnen mit der installierten PV-Generatorleistung in kWp, also der **Summe der Modulleistung laut Anlagendokumentation**. Die Leistung des Wechselrichters ist dafür nicht massgebend.

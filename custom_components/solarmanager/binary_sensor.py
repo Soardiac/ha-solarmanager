@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import SolarmanagerCoordinator
-from .entity import child_device_info, find_device
+from .entity import MergedNameMixin, child_device_info, find_device
 
 PARALLEL_UPDATES = 1
 
@@ -46,7 +46,7 @@ async def async_setup_entry(
 
 
 class DeviceConnectivitySensor(
-    CoordinatorEntity[SolarmanagerCoordinator], BinarySensorEntity
+    MergedNameMixin, CoordinatorEntity[SolarmanagerCoordinator], BinarySensorEntity
 ):
     """True = verbunden ('connected'), False = getrennt."""
 

@@ -35,6 +35,7 @@ from .const import (
     CONF_GENERATOR_KWP,
     CONF_HOST,
     CONF_LOCAL_API_KEY,
+    CONF_MERGE_TAGGED,
     CONF_MODE,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
@@ -49,6 +50,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Neue Einträge mit Cloud fassen Geräte nach Tag zusammen. Bestehende bleiben unverändert,
+# damit ein Update keine Automationen bricht, die auf Geräte-IDs verweisen.
+NEW_ENTRY_OPTIONS = {CONF_MERGE_TAGGED: True}
 
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 EMAIL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
@@ -262,6 +267,7 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=ENTRY_TITLE,
                     data=_cloud_entry_data(user_input),
+                    options=NEW_ENTRY_OPTIONS,
                 )
 
         return self.async_show_form(
@@ -311,7 +317,7 @@ class SolarmanagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=ENTRY_TITLE,
                     data={**(self._local_data or {}), CONF_SM_ID: sm_id, CONF_CLOUD_API_KEY: api_key},
-                    options={CONF_CLOUD_EXTENSION: True},
+                    options={**NEW_ENTRY_OPTIONS, CONF_CLOUD_EXTENSION: True},
                 )
 
         return self.async_show_form(
@@ -655,6 +661,12 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
     # Optionen aus „init“, solange der Schritt „cloud“ (Cloud-Ergänzung) noch aussteht
     _pending_options: dict[str, Any] | None = None
 
+    def _merge_field(self) -> dict[vol.Marker, Any]:
+        """Schalter „nach Tag zusammenfassen“ — nur in Schritten mit Cloud, denn
+        die lokale API liefert keine Tags."""
+        current = bool(self.config_entry.options.get(CONF_MERGE_TAGGED))
+        return {vol.Optional(CONF_MERGE_TAGGED, default=current): BooleanSelector()}
+
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
         is_local = self.config_entry.data.get(CONF_MODE) == MODE_LOCAL
         errors: dict[str, str] = {}
@@ -680,6 +692,8 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                     **self.config_entry.options,
                     CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
                 }
+                if not is_local:
+                    new_options[CONF_MERGE_TAGGED] = user_input[CONF_MERGE_TAGGED]
                 # Leer oder 0 → Schlüssel entfernen, dann gilt der Wert aus Solar Manager
                 kwp = user_input.get(CONF_GENERATOR_KWP)
                 if kwp:
@@ -745,6 +759,7 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
         schema = vol.Schema({
             vol.Optional(CONF_API_KEY, default=""): PASSWORD_SELECTOR,
             **common,
+            **self._merge_field(),
         })
         return self.async_show_form(
             step_id="init",
@@ -780,6 +795,7 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
                 new_options = {
                     **(self._pending_options or dict(self.config_entry.options)),
                     CONF_CLOUD_EXTENSION: True,
+                    CONF_MERGE_TAGGED: user_input[CONF_MERGE_TAGGED],
                 }
                 data_changed = self.hass.config_entries.async_update_entry(
                     self.config_entry,
@@ -792,7 +808,9 @@ class SolarmanagerOptionsFlow(config_entries.OptionsFlowWithReload):
 
         return self.async_show_form(
             step_id="cloud",
-            data_schema=_schema_cloud_extension(user_input or current),
+            data_schema=_schema_cloud_extension(user_input or current).extend(
+                self._merge_field()
+            ),
             errors=errors,
             description_placeholders={
                 "key_status": "gespeichert ✓" if current.get(CONF_CLOUD_API_KEY) else "nicht gesetzt",

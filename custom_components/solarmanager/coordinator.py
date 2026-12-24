@@ -32,6 +32,7 @@ from .const import (
     CONF_EMAIL,
     CONF_GENERATOR_KWP,
     CONF_HOST,
+    CONF_MERGE_TAGGED,
     CONF_MODE,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
@@ -50,6 +51,7 @@ from .forecast import (
     parse_forecast,
     slot_start,
 )
+from .grouping import MergedDevice, dump_merged, load_merged, merge_by_tag
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,6 +84,9 @@ CORRECTION_MAX_FACTOR = 3.0
 # Persistenz der Tageszähler (überleben Neustart/Reload)
 STORAGE_VERSION = 1
 STORAGE_SAVE_DELAY = 60  # Sekunden
+
+# Zusammengefasste Geräte: eigene Version, unabhängig von Migrationen der Tageszähler
+MERGED_STORAGE_VERSION = 1
 
 # Geräte-Tageszähler: der Stream liefert unter iWhTotal/eWhTotal kumulative
 # Zählerstände, keine Tageswerte. Daraus werden Tageswerte abgeleitet, die um
@@ -146,6 +151,11 @@ BATTERY_PUT_FIELDS = frozenset({
 def daily_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Store für die persistierten Tageszähler eines Config-Entries."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}_daily")
+
+
+def merged_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, list[str]]]:
+    """Store für die per Tag zusammengefassten Geräte eines Config-Entries."""
+    return Store(hass, MERGED_STORAGE_VERSION, f"{DOMAIN}.{entry_id}_merged_devices")
 
 
 def compute_surplus_w(data: dict[str, Any] | None) -> float | None:
@@ -270,6 +280,14 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_meta: dict[str, dict] = {}
         self._meta_last: float = 0.0
 
+        # Messgeräte, die in einem anderen Gerät aufgehen (grouping.py).
+        # `merged_devices` gilt für die Laufzeit des Entries und wird beim Setup
+        # festgelegt; `_known_merged` ist der letzte aus der Cloud bekannte Stand
+        # (persistiert, damit ein Start ohne Cloud die Geräte nicht wieder trennt).
+        self.merged_devices: dict[str, MergedDevice] = {}
+        self._known_merged: dict[str, MergedDevice] = {}
+        self._merged_store = merged_store(hass, entry.entry_id)
+
         # Tages-Statistiken (production, consumption, …) — nur Cloud
         self._stats_data: dict[str, Any] = {}
         self._stats_last: float = 0.0
@@ -387,6 +405,8 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except (SolarmanagerAuthError, SolarmanagerRateLimit, SolarmanagerApiError) as err:
                 self._raise_mapped_client_error(err)
         await self._async_restore_daily()
+        if self._merge_enabled:
+            self._known_merged = load_merged(await self._merged_store.async_load())
         await self._load_device_meta()
 
     # -------------------- Persistenz Tageszähler --------------------
@@ -656,7 +676,43 @@ class SolarmanagerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if cloud_entry is not None:
                     entry["raw"] = cloud_entry["raw"]
         self.device_meta = meta
+        await self._update_known_merged(meta)
         _LOGGER.debug("Loaded %d device metadata entries (info/devices)", len(self.device_meta))
+
+    @property
+    def _merge_enabled(self) -> bool:
+        """Tags gibt es nur in der Cloud — ohne sie wirkt die Option nicht."""
+        return self.has_cloud and bool(self.entry.options.get(CONF_MERGE_TAGGED))
+
+    async def _update_known_merged(self, meta: dict[str, dict]) -> None:
+        """Zuordnung aus den Tags neu bestimmen und bei Änderung speichern."""
+        # Im Hybrid ohne bisherige Cloud-Antwort wäre „kein Tag“ falsch — dann
+        # gilt weiter der gespeicherte Stand.
+        if not self._merge_enabled or (self.is_local and not self._cloud_meta):
+            return
+        merged = merge_by_tag(meta)
+        if merged != self._known_merged:
+            self._known_merged = merged
+            await self._merged_store.async_save(dump_merged(merged))
+
+    def activate_merged_devices(self) -> None:
+        """Zusammenfassung nach Tag für diese Laufzeit festlegen (einmal beim Setup).
+
+        Tag-Änderungen wirken bewusst erst beim nächsten Laden: HA ordnet
+        bestehende Entitäten nur beim Hinzufügen einem Gerät zu.
+        """
+        self.merged_devices = {
+            dev_id: merged
+            for dev_id, merged in self._known_merged.items()
+            # Hauptgerät inzwischen entfernt (Stand aus dem Store) → nicht zuordnen.
+            # Ohne Geräteliste (API-Fehler) lässt sich das nicht prüfen.
+            if not self.device_meta or merged.main_id in self.device_meta
+        }
+
+    def main_device_id(self, dev_id: str) -> str:
+        """ID des Geräts, unter dem die Entitäten von ``dev_id`` in HA erscheinen."""
+        merged = self.merged_devices.get(dev_id)
+        return merged.main_id if merged else dev_id
 
     async def _cloud_call(self, awaitable: Any) -> Any:
         """Cloud-Aufruf ausführen; im Hybrid ein ungültiger API-Key → Reparatur-Meldung.

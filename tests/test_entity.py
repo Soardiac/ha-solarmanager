@@ -26,6 +26,9 @@ class _StubCoordinator:
         self.is_local = False
         self.is_cloud_extension = False
 
+    def main_device_id(self, dev_id):
+        return dev_id
+
     def get_device_name(self, dev_id: str) -> str | None:
         return "Wattpilot"
 

@@ -73,7 +73,11 @@ def child_device_info(
     coordinator: SolarmanagerCoordinator,
     dev_id: str,
 ) -> dict[str, Any]:
-    """device_info für ein untergeordnetes Gerät (verknüpft mit der Site)."""
+    """device_info für ein untergeordnetes Gerät (verknüpft mit der Site).
+
+    Geht das Gerät per Tag in einem anderen auf, ist es dessen device_info.
+    """
+    dev_id = coordinator.main_device_id(dev_id)
     friendly = coordinator.get_device_name(dev_id)
     short = dev_id[-6:] if len(dev_id) >= 6 else dev_id
     info: dict[str, Any] = {
@@ -91,3 +95,19 @@ def child_device_info(
     if coordinator.site_device_id:
         info["via_device_id"] = coordinator.site_device_id
     return info
+
+
+class MergedNameMixin:
+    """Hängt bei zusammengefassten Messgeräten das Modell an den Entitätsnamen.
+
+    Sonst hiessen z. B. am Gerät „Boiler“ drei Entitäten „Verbindung“.
+    """
+
+    coordinator: SolarmanagerCoordinator
+    _dev_id: str
+
+    @property
+    def name(self) -> Any:
+        name = super().name  # type: ignore[misc]
+        merged = self.coordinator.merged_devices.get(self._dev_id)
+        return f"{name} ({merged.label})" if merged and isinstance(name, str) else name

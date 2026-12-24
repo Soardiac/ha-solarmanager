@@ -31,6 +31,7 @@ from .coordinator import (
     SolarmanagerCoordinator,
     cloud_extension_issue_id,
     daily_store,
+    merged_store,
     site_id_from_data,
 )
 from .entity import site_device_info, site_identifier
@@ -141,6 +142,27 @@ def _migrate_site_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug("Veraltetes Site-Gerät %s entfernt", device.id)
 
 
+def _remove_merged_devices(
+    hass: HomeAssistant, entry: ConfigEntry, coord: SolarmanagerCoordinator
+) -> None:
+    """Leere Geräte entfernen, deren Entitäten nun am Hauptgerät hängen.
+
+    Das Umhängen übernimmt HA selbst, sobald die Plattformen die Entitäten mit
+    der device_info des Hauptgeräts hinzufügen. Hängt noch etwas am Gerät (z. B.
+    ein Helfer), bleibt es bestehen: HA löscht mit einem Gerät auch Entitäten.
+    """
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    for dev_id in coord.merged_devices:
+        device = dev_reg.async_get_device_by_identifier(
+            (DOMAIN, f"device_{dev_id}"), entry.entry_id
+        )
+        if device and not er.async_entries_for_device(
+            ent_reg, device.id, include_disabled_entities=True
+        ):
+            dev_reg.async_remove_device(device.id)
+
+
 def _generated_titles(entry: ConfigEntry) -> set[str]:
     """Titel, die Config-Flow und Reconfigure bis 1.2 automatisch vergeben haben.
 
@@ -207,7 +229,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     coord.site_device_id = site_device.id
 
+    coord.activate_merged_devices()
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_merged_devices(hass, entry, coord)
 
     return True
 
@@ -226,6 +251,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, _password_auth_issue_id(entry))
     ir.async_delete_issue(hass, DOMAIN, cloud_extension_issue_id(entry))
     await daily_store(hass, entry.entry_id).async_remove()
+    await merged_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(
@@ -248,5 +274,6 @@ async def async_remove_config_entry_device(
                 # Entfernen erlauben; Geräte werden beim nächsten Setup neu angelegt
                 return True
             dev_id = identifier[len("device_"):]
-            return dev_id not in coord.device_meta
+            # Ein zusammengefasstes Gerät ist nur noch ein Überbleibsel
+            return dev_id not in coord.device_meta or dev_id in coord.merged_devices
     return True

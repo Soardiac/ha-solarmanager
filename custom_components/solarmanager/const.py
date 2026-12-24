@@ -20,6 +20,9 @@ DEFAULT_SCAN = 10  # Sekunden – der v3-Stream liefert typischerweise iv≈10s
 # PV-Generatorleistung (kWp, Summe der Module) — überschreibt den Wert aus
 # Solar Manager (/v1/info/gateway → settings.kWp). Leer = API-Wert verwenden.
 CONF_GENERATOR_KWP = "generator_kwp"
+# Messgeräte mit gleichem Tag in das zugehörige HA-Gerät aufnehmen (grouping.py).
+# Fehlt der Schlüssel (Einträge vor dieser Option), gilt: aus.
+CONF_MERGE_TAGGED = "merge_tagged_devices"
 
 # API: eine gemeinsame Basis-URL für alles
 CLOUD_BASE = "https://cloud.solar-manager.ch"
